@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Metas de Ahorro — FinanzasApp</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <meta charset="UTF-8">
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="menu.html" class="navbar-brand">
+      <span>FinanzasApp</span>
+    </a>
+    <div class="navbar-nav">
+      <ul>
+        <li><a href="menu.html">Inicio</a></li>
+        <li><a href="ingresos.html">Ingresos</a></li>
+        <li><a href="gastos.html">Gastos</a></li>
+        <li><a href="metas.html" class="active">Metas</a></li>
+        <li><a href="reportes.html">Reportes</a></li>
+
+        <li><a href="moneda.html">Moneda</a></li>
+      </ul>
+      <button class="btn-cerrar" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="contenido">
+
+    <p class="page-title">Metas de Ahorro</p>
+    <p class="page-subtitle">Establece objetivos y haz seguimiento de tu progreso</p>
+
+    <p class="seccion-titulo">Crear nueva meta</p>
+
+    <div class="form-agregar">
+      <div class="form-grupo">
+        <label>¿Qué quieres lograr?</label>
+        <input id="nombreMeta" type="text" placeholder="Ej: Laptop nueva, Viaje...">
+      </div>
+      <div class="form-grupo">
+        <label>Monto Objetivo ($)</label>
+        <input id="montoObjetivo" type="number" placeholder="0" min="0">
+      </div>
+      <div class="form-grupo">
+        <label>Fecha Límite</label>
+        <input id="fechaLimite" type="date">
+      </div>
+      <button class="btn-agregar" onclick="agregarMetaNueva()">+ Crear Meta</button>
+    </div>
+
+    <p class="seccion-titulo">Mis Metas Activas</p>
+    <div class="lista-movimientos" id="listaMetas"></div>
+
+  </div>
+
+  <!-- Cargar módulo de conexión con el backend -->
+  <script src="js/api.js?v=2"></script>
+
+  <script>
+
+    verificarSesion();
+
+    function formatCOP(n) {
+      return "$" + Number(n).toLocaleString("es-CO");
+    }
+
+    async function cargarMetasDOM() {
+      let usuarioId = getUsuarioId();
+      let lista = document.getElementById("listaMetas");
+
+      try {
+        let metas = await getMetas(usuarioId);
+
+        if (metas.length === 0) {
+          lista.innerHTML = '<p class="sin-datos">No hay metas registradas aún.</p>';
+          return;
+        }
+
+        lista.innerHTML = metas.map(meta => {
+          let porcentaje = (meta.montoActual / meta.montoObjetivo) * 100;
+          if(porcentaje > 100) porcentaje = 100;
+          
+          let estadoTexto = meta.estado === 'COMPLETADA' 
+              ? '<span style="color: #4ade80; font-size: 12px; font-weight: bold;">¡LOGRADA! 🎉</span>' 
+              : `<span style="font-size: 12px; color: rgba(255,255,255,0.5);">Progreso: ${porcentaje.toFixed(1)}%</span>`;
+
+          return `
+            <div class="movimiento-item" style="flex-direction: column; align-items: stretch; gap: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="mov-info">
+                  <div class="mov-icono ingreso">🎯</div>
+                  <div>
+                    <div class="mov-nombre">${meta.nombre}</div>
+                    <div class="mov-categoria">Límite: ${meta.fechaLimite || 'Sin Fecha'}</div>
+                  </div>
+                </div>
+                <div class="mov-derecha">
+                  <div class="mov-valores">
+                    <div class="mov-valor">${formatCOP(meta.montoActual)} <span style="font-size: 14px; font-weight: normal; color: rgba(255,255,255,0.4)">/ ${formatCOP(meta.montoObjetivo)}</span></div>
+                    ${estadoTexto}
+                  </div>
+                  <button class="btn-eliminar" onclick="borrarMeta(${meta.id})" title="Eliminar meta">✖</button>
+                </div>
+              </div>
+              
+              <div class="progress-container">
+                <div class="progress-bar" style="width: ${porcentaje}%"></div>
+              </div>
+              
+              ${meta.estado !== 'COMPLETADA' ? `
+              <div class="meta-abonar">
+                <input type="number" id="abono-${meta.id}" placeholder="Monto a abonar" min="1">
+                <button class="btn-abonar" onclick="hacerAbono(${meta.id})">Abonar</button>
+              </div>
+              ` : ''}
+            </div>
+          `;
+        }).join("");
+
+      } catch (error) {
+        lista.innerHTML = '<p class="sin-datos">Error al cargar metas.</p>';
+        console.error(error);
+      }
+    }
+
+    async function agregarMetaNueva() {
+      let nombre = document.getElementById("nombreMeta").value.trim();
+      let objetivo = document.getElementById("montoObjetivo").value;
+      let fecha = document.getElementById("fechaLimite").value;
+
+      if (!nombre || !objetivo || !fecha) {
+        alert("Completa todos los campos.");
+        return;
+      }
+
+      try {
+        await crearMeta(getUsuarioId(), {
+          nombre: nombre,
+          montoObjetivo: parseFloat(objetivo),
+          fechaLimite: fecha
+        });
+
+        document.getElementById("nombreMeta").value = "";
+        document.getElementById("montoObjetivo").value = "";
+        document.getElementById("fechaLimite").valueAsDate = new Date();
+
+        cargarMetasDOM();
+      } catch (error) {
+        alert("Error: " + error.message);
+      }
+    }
+
+    async function hacerAbono(id) {
+      let inputAbono = document.getElementById("abono-" + id);
+      let monto = parseFloat(inputAbono.value);
+
+      if (!monto || monto <= 0) {
+        alert("Ingresa un monto válido para abonar.");
+        return;
+      }
+
+      try {
+        await abonarMeta(id, monto);
+        cargarMetasDOM();
+      } catch (error) {
+        alert("Error: " + error.message);
+      }
+    }
+
+    async function borrarMeta(id) {
+      if (confirm("¿Estás seguro de que deseas eliminar esta meta?")) {
+        try {
+          await eliminarMeta(id);
+          cargarMetasDOM();
+        } catch (error) {
+          alert("Error: " + error.message);
+        }
+      }
+    }
+
+    document.getElementById("fechaLimite").valueAsDate = new Date();
+    cargarMetasDOM();
+
+  </script>
+
+</body>
+</html>

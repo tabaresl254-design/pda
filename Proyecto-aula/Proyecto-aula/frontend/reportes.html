@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reportes — FinanzasApp</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+
+<body>
+
+  <nav class="navbar">
+    <a href="menu.html" class="navbar-brand"><span>FinanzasApp</span></a>
+    <div class="navbar-nav">
+      <ul>
+        <li><a href="menu.html">Inicio</a></li>
+        <li><a href="ingresos.html">Ingresos</a></li>
+        <li><a href="gastos.html">Gastos</a></li>
+        <li><a href="metas.html">Metas</a></li>
+        <li><a href="reportes.html" class="active">Reportes</a></li>
+
+        <li><a href="moneda.html">Moneda</a></li>
+      </ul>
+      <button class="btn-cerrar" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="contenido">
+
+    <p class="page-title">Reporte Semanal</p>
+    <p class="page-subtitle">Resumen de tus gastos en los últimos 7 días</p>
+
+    <!-- Alerta de gastos semanales -->
+    <div id="alertaSemanal" class="resultado-conversion" style="display: none; margin-bottom: 32px;">
+      <h3>Gasto Semanal</h3>
+      <p class="conversion-resultado" id="totalSemanal" style="color: #f87171;">$0</p>
+      <p id="detalleSemanal" style="color: rgba(255,255,255,0.6); font-size: 14px; margin: 8px 0 0 0;"></p>
+      <button id="btnGuardarReporte" class="btn btn-primario" style="margin-top: 16px; width: 100%; padding: 12px 20px;" onclick="guardarReporteActual()">💾 Guardar Reporte Actual</button>
+    </div>
+
+    <p class="seccion-titulo">Resumen por Día</p>
+    <div class="lista-movimientos" id="listaPorDia">
+      <p class="sin-datos">Cargando...</p>
+    </div>
+
+    <p class="seccion-titulo" style="margin-top: 28px;">Gastos de la Semana</p>
+    <div class="lista-movimientos" id="listaGastos"></div>
+
+    <p class="page-title" style="margin-top: 48px;">Historial de Reportes</p>
+    <p class="page-subtitle">Reportes guardados anteriormente</p>
+    <div class="lista-movimientos" id="listaReportesGuardados">
+      <p class="sin-datos">Cargando...</p>
+    </div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    verificarSesion();
+
+    function formatCOP(n) {
+      return "$" + Number(n).toLocaleString("es-CO");
+    }
+
+    function formatearFecha(fechaStr) {
+      const opciones = { weekday: 'long', month: 'long', day: 'numeric' };
+      let fecha = new Date(fechaStr + 'T12:00:00');
+      let formateada = fecha.toLocaleDateString('es-CO', opciones);
+      return formateada.charAt(0).toUpperCase() + formateada.slice(1);
+    }
+
+    let resumenGlobal = null;
+    let gastosPorDiaGlobal = null;
+
+    async function cargarReporte() {
+      let usuarioId = getUsuarioId();
+
+      try {
+        let resumen = await getResumenSemanal(usuarioId);
+        resumenGlobal = resumen;
+
+        // Mostrar alerta semanal
+        let alerta = document.getElementById("alertaSemanal");
+        document.getElementById("totalSemanal").textContent = formatCOP(resumen.totalGastado);
+        document.getElementById("detalleSemanal").textContent =
+          resumen.numeroGastos + " gasto(s) del " + resumen.fechaInicio + " al " + resumen.fechaFin;
+        alerta.style.display = "block";
+
+        // Resumen por Día
+        let listaDia = document.getElementById("listaPorDia");
+        let gastosPorDia = {};
+        
+        // Inicializar los últimos 7 días en 0
+        let hoy = new Date();
+        for(let i=0; i<7; i++) {
+            let d = new Date(hoy);
+            d.setDate(d.getDate() - i);
+            let fechaStr = d.toISOString().split('T')[0];
+            gastosPorDia[fechaStr] = 0;
+        }
+
+        // Sumar gastos
+        resumen.gastos.forEach(g => {
+            let fecha = g.fecha;
+            if(gastosPorDia[fecha] !== undefined) {
+               gastosPorDia[fecha] += g.monto;
+            } else {
+               gastosPorDia[fecha] = g.monto;
+            }
+        });
+
+        // Convertir a array y ordenar de más reciente a más antiguo
+        gastosPorDiaGlobal = gastosPorDia;
+        let diasArray = Object.entries(gastosPorDia).sort((a, b) => new Date(b[0]) - new Date(a[0]));
+
+        if (resumen.gastos.length === 0) {
+          listaDia.innerHTML = '<p class="sin-datos">No hay gastos registrados esta semana.</p>';
+        } else {
+          listaDia.innerHTML = diasArray.map(([fecha, total]) => `
+            <div class="movimiento-item">
+              <div class="mov-info">
+                <div class="mov-icono gasto"></div>
+                <div>
+                  <div class="mov-nombre">${formatearFecha(fecha)}</div>
+                </div>
+              </div>
+              <div class="mov-derecha">
+                <div class="mov-valores">
+                  <div class="mov-valor gasto">${total > 0 ? '-' : ''}${formatCOP(total)}</div>
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        // Lista de gastos
+        let listaGas = document.getElementById("listaGastos");
+        if (resumen.gastos.length === 0) {
+          listaGas.innerHTML = '<p class="sin-datos">No hay gastos esta semana.</p>';
+        } else {
+          listaGas.innerHTML = resumen.gastos.map(g => `
+            <div class="movimiento-item">
+              <div class="mov-info">
+                <div class="mov-icono gasto"></div>
+                <div>
+                  <div class="mov-nombre">${g.descripcion || 'Sin descripción'}</div>
+                  <div class="mov-categoria">${g.categoria || 'Sin categoría'}</div>
+                </div>
+              </div>
+              <div class="mov-derecha">
+                <div class="mov-valores">
+                  <div class="mov-valor gasto">-${formatCOP(g.monto)}</div>
+                  <div class="mov-fecha">${g.fecha}</div>
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+
+      } catch (error) {
+        document.getElementById("alertaSemanal").style.display = "none";
+        document.getElementById("listaPorDia").innerHTML =
+          '<p class="sin-datos">Error al cargar el reporte.</p>';
+        console.error(error);
+      }
+    }
+
+    async function cargarReportesGuardados() {
+      let usuarioId = getUsuarioId();
+      let lista = document.getElementById("listaReportesGuardados");
+      try {
+        let reportes = await getReportesGuardados(usuarioId);
+        if (!reportes || reportes.length === 0) {
+          lista.innerHTML = '<p class="sin-datos">No has guardado ningún reporte todavía.</p>';
+          return;
+        }
+
+        lista.innerHTML = reportes.map(r => {
+          let fechaGen = new Date(r.fechaGeneracion).toLocaleString('es-CO');
+          return `
+            <div class="movimiento-item">
+              <div class="mov-info" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                <div class="mov-nombre">Reporte ${r.tipo}</div>
+                <div class="mov-categoria">Generado el: ${fechaGen}</div>
+                <div class="mov-categoria" style="font-size: 11px;">Período: ${r.fechaInicio} al ${r.fechaFin}</div>
+              </div>
+              <div class="mov-derecha">
+                <div class="mov-valores">
+                  <div class="mov-valor gasto">-${formatCOP(r.totalGastos)}</div>
+                  <button class="btn-cerrar" style="font-size: 11px; padding: 4px 8px; margin-top: 4px; border-radius: 4px;" onclick="borrarReporte(${r.id})">Eliminar</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (e) {
+        lista.innerHTML = '<p class="sin-datos">Error al cargar el historial.</p>';
+      }
+    }
+
+    async function guardarReporteActual() {
+      if (!resumenGlobal || !gastosPorDiaGlobal) return;
+      
+      let btn = document.getElementById("btnGuardarReporte");
+      let textoOriginal = btn.innerHTML;
+      btn.innerHTML = "Guardando...";
+      btn.disabled = true;
+
+      try {
+        await guardarReporte(getUsuarioId(), {
+          tipo: "SEMANAL",
+          fechaInicio: resumenGlobal.fechaInicio,
+          fechaFin: resumenGlobal.fechaFin,
+          totalGastos: resumenGlobal.totalGastado,
+          detalleDiario: JSON.stringify(gastosPorDiaGlobal)
+        });
+        
+        alert("¡Reporte guardado exitosamente!");
+        await cargarReportesGuardados();
+      } catch (e) {
+        alert("Error al guardar el reporte: " + e.message);
+      } finally {
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+      }
+    }
+
+    async function borrarReporte(id) {
+      if(!confirm("¿Estás seguro de que deseas eliminar este reporte del historial?")) return;
+      try {
+        await eliminarReporte(id);
+        await cargarReportesGuardados();
+      } catch (e) {
+        alert("Error: " + e.message);
+      }
+    }
+
+    cargarReporte();
+    cargarReportesGuardados();
+  </script>
+
+</body>
+
+</html>

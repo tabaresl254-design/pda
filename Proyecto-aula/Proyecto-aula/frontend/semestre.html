@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bienvenido — FinanzasApp</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    body.setup-body {
+      background-image: url("img/fondo01.avif");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+
+    .setup-card {
+      background: rgba(15, 10, 30, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(150, 80, 255, 0.3);
+      padding: 48px 44px;
+      width: 480px;
+      max-width: 95vw;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      color: #fff;
+    }
+
+    .setup-card h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      text-align: center;
+    }
+
+    .setup-card .subtitle {
+      font-size: 14px;
+      color: rgba(255,255,255,0.5);
+      text-align: center;
+      margin: 0 0 32px 0;
+    }
+
+    .step-indicator {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .step-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      transition: background 0.3s;
+    }
+
+    .step-dot.active {
+      background: #9333ea;
+    }
+
+    .step-dot.completed {
+      background: #4ade80;
+    }
+
+    .step-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0 0 6px 0;
+    }
+
+    .step-desc {
+      font-size: 13px;
+      color: rgba(255,255,255,0.45);
+      margin: 0 0 24px 0;
+    }
+
+    .setup-form label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.5);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+
+    .setup-form input,
+    .setup-form select {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 16px;
+    }
+
+    .setup-form input:focus,
+    .setup-form select:focus {
+      border-color: #9333ea;
+    }
+
+    .setup-form select option {
+      background: #1a0a2e;
+    }
+
+    .setup-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #7c3aed, #9333ea);
+      color: white;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.2s;
+      margin-top: 8px;
+    }
+
+    .setup-btn:hover {
+      opacity: 0.88;
+      transform: translateY(-1px);
+    }
+
+    .setup-btn-secondary {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.5);
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+    .setup-btn-secondary:hover {
+      background: rgba(255,255,255,0.05);
+      opacity: 1;
+      transform: none;
+    }
+
+    .pregunta-texto {
+      font-size: 15px;
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .semestre-opciones {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .semestre-opcion {
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.6);
+    }
+
+    .semestre-opcion:hover {
+      border-color: rgba(150, 80, 255, 0.5);
+      color: #fff;
+    }
+
+    .semestre-opcion.selected {
+      border-color: #9333ea;
+      background: rgba(147, 51, 234, 0.15);
+      color: #fff;
+    }
+
+    .semestre-opcion .num {
+      font-size: 24px;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .error-msg {
+      padding: 12px 16px;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      border-radius: 8px;
+      color: #f87171;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+
+<body class="setup-body">
+
+  <div class="setup-card">
+    <!-- Indicador de pasos -->
+    <div class="step-indicator">
+      <div class="step-dot active" id="dot1"></div>
+      <div class="step-dot" id="dot2"></div>
+      <div class="step-dot" id="dot3"></div>
+    </div>
+
+    <!-- Paso 1: Semestre -->
+    <div id="step1">
+      <h1>Bienvenido a FinanzasApp</h1>
+      <p class="subtitle">Configuremos tu período académico</p>
+
+      <p class="pregunta-texto">¿En qué semestre estás actualmente?</p>
+
+      <div class="semestre-opciones" id="semestreOpciones"></div>
+
+      <button class="setup-btn" onclick="irPaso2()">Continuar →</button>
+      <div id="error1" class="error-msg"></div>
+    </div>
+
+    <!-- Paso 2: Fechas del período -->
+    <div id="step2" class="hidden">
+      <h1>Período Académico</h1>
+      <p class="subtitle">Semestre <span id="semestreSeleccionadoTexto">1</span></p>
+
+      <div class="setup-form">
+        <label>Fecha de inicio del semestre</label>
+        <input type="date" id="fechaInicio">
+
+        <label>Fecha de fin del semestre</label>
+        <input type="date" id="fechaFin">
+      </div>
+
+      <button class="setup-btn" onclick="irPaso3()">Continuar →</button>
+      <button class="setup-btn setup-btn-secondary" onclick="volverPaso1()">← Atrás</button>
+      <div id="error2" class="error-msg"></div>
+    </div>
+
+    <!-- Paso 3: Ahorro automático -->
+    <div id="step3" class="hidden">
+      <h1>Ahorro Automático</h1>
+      <p class="subtitle">Último paso — configuremos tu ahorro</p>
+
+      <p class="pregunta-texto">¿Qué porcentaje de tus ingresos quieres separar automáticamente para ahorro?</p>
+
+      <div class="setup-form">
+        <label>Porcentaje de ahorro (%)</label>
+        <input type="number" id="porcentajeAhorro" min="0" max="100" value="10">
+
+        <small style="color: rgba(255,255,255,0.35); font-size: 12px; display: block; margin-bottom: 8px;">
+          Ej: Si ganas $500.000 y pones 10%, se separarán $50.000 para ahorro cada vez que registres un ingreso.
+        </small>
+
+        <label style="margin-top: 8px;">¿Cuánto quieres ahorrar en total este semestre?</label>
+        <input type="number" id="metaAhorro" min="0" placeholder="Ej: 500000">
+      </div>
+
+      <button class="setup-btn" onclick="finalizar()">Comenzar →</button>
+      <button class="setup-btn setup-btn-secondary" onclick="volverPaso2()">← Atrás</button>
+      <div id="error3" class="error-msg"></div>
+    </div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    // Verificar sesión
+    verificarSesion();
+
+    let semestreSeleccionado = null;
+    let esPrimeraVez = sessionStorage.getItem("primeraVez") === "true";
+
+    // Generar opciones de semestre 1-10
+    const contenedor = document.getElementById("semestreOpciones");
+    for (let i = 1; i <= 10; i++) {
+      let btn = document.createElement("div");
+      btn.className = "semestre-opcion";
+      btn.innerHTML = '<span class="num">Sem ' + i + '</span>';
+      btn.dataset.semestre = i;
+      btn.onclick = function() {
+        document.querySelectorAll(".semestre-opcion").forEach(el => el.classList.remove("selected"));
+        this.classList.add("selected");
+        semestreSeleccionado = i;
+      };
+      contenedor.appendChild(btn);
+    }
+
+    function mostrarError(id, mensaje) {
+      let el = document.getElementById(id);
+      el.textContent = mensaje;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+
+    function actualizarDots(step) {
+      for (let i = 1; i <= 3; i++) {
+        let dot = document.getElementById("dot" + i);
+        dot.className = "step-dot";
+        if (i < step) dot.classList.add("completed");
+        if (i === step) dot.classList.add("active");
+      }
+    }
+
+    function irPaso2() {
+      if (!semestreSeleccionado) {
+        mostrarError("error1", "Selecciona tu semestre para continuar.");
+        return;
+      }
+      document.getElementById("step1").classList.add("hidden");
+      document.getElementById("step2").classList.remove("hidden");
+      document.getElementById("semestreSeleccionadoTexto").textContent = semestreSeleccionado;
+      actualizarDots(2);
+    }
+
+    function irPaso3() {
+      let fechaInicio = document.getElementById("fechaInicio").value;
+      let fechaFin = document.getElementById("fechaFin").value;
+
+      if (!fechaInicio || !fechaFin) {
+        mostrarError("error2", "Completa ambas fechas del período.");
+        return;
+      }
+
+      if (new Date(fechaFin) <= new Date(fechaInicio)) {
+        mostrarError("error2", "La fecha de fin debe ser posterior al inicio.");
+        return;
+      }
+
+      document.getElementById("step2").classList.add("hidden");
+      document.getElementById("step3").classList.remove("hidden");
+      actualizarDots(3);
+    }
+
+    function volverPaso1() {
+      document.getElementById("step2").classList.add("hidden");
+      document.getElementById("step1").classList.remove("hidden");
+      actualizarDots(1);
+    }
+
+    function volverPaso2() {
+      document.getElementById("step3").classList.add("hidden");
+      document.getElementById("step2").classList.remove("hidden");
+      actualizarDots(2);
+    }
+
+    async function finalizar() {
+      let usuarioId = getUsuarioId();
+      let fechaInicio = document.getElementById("fechaInicio").value;
+      let fechaFin = document.getElementById("fechaFin").value;
+      let porcentaje = parseFloat(document.getElementById("porcentajeAhorro").value);
+      let metaAhorro = parseFloat(document.getElementById("metaAhorro").value) || 0;
+
+      if (porcentaje < 0 || porcentaje > 100) {
+        mostrarError("error3", "El porcentaje debe estar entre 0 y 100.");
+        return;
+      }
+
+      try {
+        await configurarSemestre(usuarioId, {
+          semestreActual: semestreSeleccionado,
+          fechaInicioSemestre: fechaInicio,
+          fechaFinSemestre: fechaFin,
+          porcentajeAhorro: porcentaje
+        });
+
+        // Si puso meta de ahorro, crear una meta
+        if (metaAhorro > 0) {
+          await crearMeta(usuarioId, {
+            nombre: "Meta de ahorro - Semestre " + semestreSeleccionado,
+            montoObjetivo: metaAhorro,
+            fechaLimite: fechaFin
+          });
+        }
+
+        // Limpiar flag de primera vez
+        sessionStorage.removeItem("primeraVez");
+
+        // Ir al menú
+        window.location.href = "menu.html";
+
+      } catch (error) {
+        mostrarError("error3", error.message);
+      }
+    }
+  </script>
+
+</body>
+
+</html>

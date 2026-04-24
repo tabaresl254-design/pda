@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inicio — FinanzasApp</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+
+<body>
+
+  <!-- Barra de navegación superior -->
+  <nav class="navbar">
+    <a href="menu.html" class="navbar-brand"><span>FinanzasApp</span></a>
+    <div class="navbar-nav">
+      <ul>
+        <li><a href="menu.html" class="active">Inicio</a></li>
+        <li><a href="ingresos.html">Ingresos</a></li>
+        <li><a href="gastos.html">Gastos</a></li>
+        <li><a href="metas.html">Metas</a></li>
+        <li><a href="reportes.html">Reportes</a></li>
+
+        <li><a href="moneda.html">Moneda</a></li>
+      </ul>
+      <button class="btn-cerrar" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="contenido">
+
+    <p class="page-title" id="bienvenida">Resumen General</p>
+    <p class="page-subtitle" id="semestreTexto">Semestre 1</p>
+
+    <!-- Alerta de gasto semanal -->
+    <div id="alertaSemanal" class="alerta-semanal" style="display: none; margin-bottom: 28px;">
+      <div class="alerta-icono">📊</div>
+      <div class="alerta-texto">
+        <strong>Esta semana gastaste:</strong>
+        <span id="gastoSemanalTexto">$0</span>
+      </div>
+    </div>
+
+    <!-- Tarjetas de resumen financiero -->
+    <div class="tarjetas">
+      <div class="tarjeta ingreso-card">
+        <div class="tarjeta-label">Ingresos totales</div>
+        <p class="tarjeta-valor" id="totalIngresos">$0</p>
+      </div>
+      <div class="tarjeta gasto-card">
+        <div class="tarjeta-label">Gastos totales</div>
+        <p class="tarjeta-valor" id="totalGastos">$0</p>
+      </div>
+      <div class="tarjeta saldo-card">
+        <div class="tarjeta-label">Saldo actual</div>
+        <p class="tarjeta-valor" id="saldo">$0</p>
+      </div>
+    </div>
+
+    <!-- Tarjeta de ahorro -->
+    <div class="tarjetas" style="margin-top: 0;">
+      <div class="tarjeta" style="background: rgba(74, 222, 128, 0.08); border-color: rgba(74, 222, 128, 0.2);">
+        <div class="tarjeta-label">Ahorro acumulado</div>
+        <p class="tarjeta-valor" style="color: #4ade80;" id="ahorroAcumulado">$0</p>
+      </div>
+    </div>
+
+    <p class="seccion-titulo">Últimos movimientos</p>
+    <div class="lista-movimientos" id="listaRecientes"></div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+
+  <script>
+
+    verificarSesion();
+
+    function formatCOP(n) {
+      return "$" + Number(n).toLocaleString("es-CO");
+    }
+
+    async function cargarResumen() {
+      let usuarioId = getUsuarioId();
+      let nombreUsuario = getNombreUsuario() || "Usuario";
+
+      document.getElementById("bienvenida").textContent = "Hola, " + nombreUsuario;
+
+      try {
+        // Cargar configuración del semestre
+        let semestreConfig = await getSemestre(usuarioId);
+        document.getElementById("semestreTexto").textContent =
+          "Semestre " + (semestreConfig.semestreActual || 1) +
+          " — Ahorro: " + formatCOP(semestreConfig.montoAhorrado || 0);
+        document.getElementById("ahorroAcumulado").textContent =
+          formatCOP(semestreConfig.montoAhorrado || 0);
+
+        // Totales
+        let totalI = await getTotalIngresos(usuarioId);
+        let totalG = await getTotalGastos(usuarioId);
+        let saldo = totalI - totalG;
+
+        document.getElementById("totalIngresos").textContent = formatCOP(totalI);
+        document.getElementById("totalGastos").textContent = formatCOP(totalG);
+        document.getElementById("saldo").textContent = formatCOP(saldo);
+
+        // Gasto semanal (alerta)
+        let resumen = await getResumenSemanal(usuarioId);
+        let alerta = document.getElementById("alertaSemanal");
+        if (resumen.totalGastado > 0) {
+          document.getElementById("gastoSemanalTexto").textContent = formatCOP(resumen.totalGastado);
+          alerta.style.display = "flex";
+        } else {
+          alerta.style.display = "none";
+        }
+
+        // Movimientos recientes
+        let ingresos = await getIngresos(usuarioId);
+        let gastos = await getGastos(usuarioId);
+
+        let todos = [
+          ...ingresos.map(x => ({ ...x, tipo: "ingreso" })),
+          ...gastos.map(x => ({ ...x, tipo: "gasto" }))
+        ]
+          .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+          .slice(0, 5);
+
+        let lista = document.getElementById("listaRecientes");
+
+        if (todos.length === 0) {
+          lista.innerHTML = '<p class="sin-datos">Aún no hay movimientos registrados.</p>';
+          return;
+        }
+
+        lista.innerHTML = todos.map(item => `
+      <div class="movimiento-item">
+        <div class="mov-info">
+          <div class="mov-icono ${item.tipo}"></div>
+          <div>
+            <div class="mov-nombre">${item.descripcion}</div>
+            <div class="mov-categoria">${item.categoria || ''}</div>
+          </div>
+        </div>
+        <div class="mov-derecha">
+          <div class="mov-valores">
+            <div class="mov-valor ${item.tipo}">${item.tipo === "ingreso" ? "+" : "-"}${formatCOP(item.monto)}</div>
+            <div class="mov-fecha">${item.fecha}</div>
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+      } catch (error) {
+        console.error("Error cargando resumen:", error);
+      }
+    }
+
+    cargarResumen();
+
+  </script>
+
+  <style>
+    .alerta-semanal {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .alerta-icono {
+      font-size: 24px;
+    }
+
+    .alerta-texto {
+      font-size: 14px;
+      color: #fbbf24;
+    }
+
+    .alerta-texto strong {
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .alerta-texto span {
+      font-weight: 700;
+      font-size: 16px;
+    }
+  </style>
+
+</body>
+
+</html>
